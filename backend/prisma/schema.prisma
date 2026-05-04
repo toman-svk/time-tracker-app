@@ -2,11 +2,12 @@
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
 generator client {
-  provider = "prisma-client"
+  provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
 // Clients - zoznam klientov
@@ -29,6 +30,7 @@ model Project {
   tags      Tag[]
   tasks     Task[]
   rates     Rate[]
+  reports   Report[]
 
   @@unique([name, clientId])
 }
@@ -53,13 +55,10 @@ model Task {
   projectId   String
   project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
   description String?
-  startTime   DateTime
-  endTime     DateTime?
-  duration    Int?       // duration in minutes
-  isRunning   Boolean    @default(false)
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
   tags        TaskTag[]
+  reportTasks ReportTask[]
 }
 
 // Junction table pre Task <-> Tag many-to-many
@@ -84,4 +83,30 @@ model Rate {
   updatedAt DateTime  @updatedAt
 
   @@unique([projectId, validFrom])
+}
+
+// Reports - priradené ku projektom s mesiacom a rokom
+model Report {
+  id        String     @id @default(cuid())
+  projectId String
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  month     Int        // mesiac (1-12)
+  year      Int        // rok
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  tasks     ReportTask[]
+
+  @@unique([projectId, month, year])
+}
+
+// Junction table pre Report <-> Task s durationom
+model ReportTask {
+  reportId  String
+  report    Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  taskId    String
+  task      Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  duration  Int    // duration in minutes
+  createdAt DateTime @default(now())
+
+  @@id([reportId, taskId])
 }

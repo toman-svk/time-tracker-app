@@ -43,6 +43,9 @@ export default function ClientsPage() {
         { key: 'name', label: 'Client Name' },
         { key: 'id', label: 'ID' },
       ]}
+      formColumns={[
+        { key: 'name', label: 'Client Name', type: 'text' },
+      ]}
       onAdd={handleAdd}
       loading={loading}
       error={error}

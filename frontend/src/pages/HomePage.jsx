@@ -16,6 +16,7 @@ export default function HomePage() {
     { label: 'Projects', path: '/projects', icon: '📁' },
     { label: 'Tags', path: '/tags', icon: '🏷️' },
     { label: 'Tasks', path: '/tasks', icon: '✓' },
+    { label: 'Reports', path: '/reports', icon: '📊' },
   ];
 
   return (

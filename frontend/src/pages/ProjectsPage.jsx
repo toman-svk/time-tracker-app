@@ -61,6 +61,15 @@ export default function ProjectsPage() {
           },
         },
       ]}
+      formColumns={[
+        { key: 'name', label: 'Project Name', type: 'text' },
+        {
+          key: 'clientId',
+          label: 'Client',
+          type: 'select',
+          options: clients.map((c) => ({ value: c.id, label: c.name })),
+        },
+      ]}
       onAdd={handleAdd}
       loading={loading}
       error={error}

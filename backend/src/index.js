@@ -91,19 +91,17 @@ app.get('/api/tasks', async (req, res) => {
 
 app.post('/api/tasks', async (req, res) => {
   try {
-    const { title, projectId, description, startTime, endTime, tagIds } = req.body;
+    const { title, projectId, description, tagIds } = req.body;
     const task = await prisma.task.create({
       data: {
         title,
         projectId,
         description,
-        startTime: new Date(startTime),
-        endTime: endTime ? new Date(endTime) : null,
         tags: {
           create: tagIds?.map(tagId => ({ tagId })) || [],
         },
       },
-      include: { tags: { include: { tag: true } } },
+      include: { tags: { include: { tag: true } }, project: true },
     });
     res.status(201).json(task);
   } catch (error) {
@@ -111,17 +109,51 @@ app.post('/api/tasks', async (req, res) => {
   }
 });
 
-app.put('/api/tasks/:id/stop', async (req, res) => {
+// API Routes - Reports
+app.get('/api/reports', async (req, res) => {
   try {
-    const { id } = req.params;
-    const task = await prisma.task.update({
-      where: { id },
-      data: {
-        endTime: new Date(),
-        isRunning: false,
-      },
+    const reports = await prisma.report.findMany({
+      include: { project: true, tasks: { include: { task: true } } },
     });
-    res.json(task);
+    res.json(reports);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/reports', async (req, res) => {
+  try {
+    const { projectId, month, year } = req.body;
+    const report = await prisma.report.create({
+      data: { projectId, month, year },
+      include: { project: true, tasks: { include: { task: true } } },
+    });
+    res.status(201).json(report);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// API Routes - Tags
+app.get('/api/tags', async (req, res) => {
+  try {
+    const tags = await prisma.tag.findMany({
+      include: { project: true },
+    });
+    res.json(tags);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/tags', async (req, res) => {
+  try {
+    const { name, projectId } = req.body;
+    const tag = await prisma.tag.create({
+      data: { name, projectId },
+      include: { project: true },
+    });
+    res.status(201).json(tag);
   } catch (error) {
     res.status(400).json({ error: error.message });
   }

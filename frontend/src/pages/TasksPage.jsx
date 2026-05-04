@@ -61,15 +61,22 @@ export default function TasksPage() {
           },
         },
         {
-          key: 'startTime',
-          label: 'Started',
-          render: (task) => new Date(task.startTime).toLocaleString(),
+          key: 'tags',
+          label: 'Tags',
+          render: (task) => {
+            return task.tags?.map(t => t.tag.name).join(', ') || '-';
+          },
         },
+      ]}
+      formColumns={[
+        { key: 'title', label: 'Task Title', type: 'text' },
         {
-          key: 'duration',
-          label: 'Duration',
-          render: (task) => task.duration ? `${task.duration} min` : '-',
+          key: 'projectId',
+          label: 'Project',
+          type: 'select',
+          options: projects.map((p) => ({ value: p.id, label: p.name })),
         },
+        { key: 'description', label: 'Description (optional)', type: 'text' },
       ]}
       onAdd={handleAdd}
       loading={loading}

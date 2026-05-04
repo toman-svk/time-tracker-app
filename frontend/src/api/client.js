@@ -41,6 +41,23 @@ const api = {
     return response.json();
   },
 
+  // Tags
+  getTags: async () => {
+    const response = await fetch(`${API_BASE_URL}/tags`);
+    if (!response.ok) throw new Error('Failed to fetch tags');
+    return response.json();
+  },
+
+  createTag: async (data) => {
+    const response = await fetch(`${API_BASE_URL}/tags`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) throw new Error('Failed to create tag');
+    return response.json();
+  },
+
   // Tasks
   getTasks: async () => {
     const response = await fetch(`${API_BASE_URL}/tasks`);
@@ -58,12 +75,20 @@ const api = {
     return response.json();
   },
 
-  stopTask: async (id) => {
-    const response = await fetch(`${API_BASE_URL}/tasks/${id}/stop`, {
-      method: 'PUT',
+  // Reports
+  getReports: async () => {
+    const response = await fetch(`${API_BASE_URL}/reports`);
+    if (!response.ok) throw new Error('Failed to fetch reports');
+    return response.json();
+  },
+
+  createReport: async (data) => {
+    const response = await fetch(`${API_BASE_URL}/reports`, {
+      method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
     });
-    if (!response.ok) throw new Error('Failed to stop task');
+    if (!response.ok) throw new Error('Failed to create report');
     return response.json();
   },
 };

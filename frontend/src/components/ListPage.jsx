@@ -7,6 +7,7 @@ export default function ListPage({
   icon,
   items = [],
   columns = [],
+  formColumns = [],
   onAdd,
   loading = false,
   error = null,
@@ -61,7 +62,7 @@ export default function ListPage({
         {showForm && (
           <div className="card">
             <form onSubmit={handleSubmit} className="add-form">
-              {columns.map((col) => (
+              {(formColumns.length > 0 ? formColumns : columns).map((col) => (
                 <div key={col.key} className="form-group">
                   <label>{col.label}</label>
                   {col.type === 'select' ? (

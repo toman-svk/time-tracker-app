@@ -30,9 +30,7 @@ export default function TagsPage() {
 
   const handleAdd = async (formData) => {
     try {
-      // TODO: Create tag via API (need to implement in backend)
-      console.log('Adding tag:', formData);
-      // For now, just refresh
+      await api.createTag(formData);
       await fetchProjects();
     } catch (err) {
       setError(err.message);
@@ -54,6 +52,15 @@ export default function TagsPage() {
             const project = projects.find((p) => p.id === tag.projectId);
             return project?.name || 'Unknown';
           },
+        },
+      ]}
+      formColumns={[
+        { key: 'name', label: 'Tag Name', type: 'text' },
+        {
+          key: 'projectId',
+          label: 'Project',
+          type: 'select',
+          options: projects.map((p) => ({ value: p.id, label: p.name })),
         },
       ]}
       onAdd={handleAdd}

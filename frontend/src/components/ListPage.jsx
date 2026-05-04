@@ -9,6 +9,7 @@ export default function ListPage({
   columns = [],
   formColumns = [],
   onAdd,
+  onRowClick,
   loading = false,
   error = null,
 }) {
@@ -23,7 +24,16 @@ export default function ListPage({
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      await onAdd(formData);
+      // Convert numeric string fields to numbers
+      const dataToSend = { ...formData };
+      Object.keys(dataToSend).forEach(key => {
+        if (dataToSend[key] === '' || dataToSend[key] === null) {
+          delete dataToSend[key];
+        } else if (key === 'month' || key === 'year') {
+          dataToSend[key] = parseInt(dataToSend[key], 10);
+        }
+      });
+      await onAdd(dataToSend);
       setFormData({});
       setShowForm(false);
     } catch (err) {
@@ -127,7 +137,7 @@ export default function ListPage({
               </thead>
               <tbody>
                 {items.map((item, idx) => (
-                  <tr key={item.id || idx}>
+                  <tr key={item.id || idx} onClick={() => onRowClick && onRowClick(item)} style={{ cursor: onRowClick ? 'pointer' : 'default' }}>
                     {columns.map((col) => (
                       <td key={col.key}>
                         {col.render ? col.render(item) : item[col.key]}

@@ -7,6 +7,8 @@ import ProjectsPage from './pages/ProjectsPage';
 import TagsPage from './pages/TagsPage';
 import TasksPage from './pages/TasksPage';
 import ReportsPage from './pages/ReportsPage';
+import ReportDetailPage from './pages/ReportDetailPage';
+import DayDetailPage from './pages/DayDetailPage';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -34,6 +36,8 @@ function AppRoutes() {
       <Route path="/tags" element={<ProtectedRoute><TagsPage /></ProtectedRoute>} />
       <Route path="/tasks" element={<ProtectedRoute><TasksPage /></ProtectedRoute>} />
       <Route path="/reports" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
+      <Route path="/reports/:reportId" element={<ProtectedRoute><ReportDetailPage /></ProtectedRoute>} />
+      <Route path="/reports/:reportId/days/:dayOfMonth" element={<ProtectedRoute><DayDetailPage /></ProtectedRoute>} />
     </Routes>
   );
 }

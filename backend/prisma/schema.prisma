@@ -99,14 +99,16 @@ model Report {
   @@unique([projectId, month, year])
 }
 
-// Junction table pre Report <-> Task s durationom
+// Junction table pre Report <-> Task s durationom a dňom
 model ReportTask {
+  id        String   @id @default(cuid())
   reportId  String
-  report    Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  report    Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
   taskId    String
-  task      Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  duration  Int    // duration in minutes
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  dayOfMonth Int     // deň v mesiaci (1-31)
+  hours     Float    // počet hodín (0.5-12)
   createdAt DateTime @default(now())
 
-  @@id([reportId, taskId])
+  @@unique([reportId, taskId, dayOfMonth])
 }

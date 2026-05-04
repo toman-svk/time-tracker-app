@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import ListPage from '../components/ListPage';
 import api from '../api/client';
 
 export default function ReportsPage() {
+  const navigate = useNavigate();
   const [reports, setReports] = useState([]);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -91,6 +93,7 @@ export default function ReportsPage() {
         { key: 'year', label: 'Year', type: 'number' },
       ]}
       onAdd={handleAdd}
+      onRowClick={(report) => navigate(`/reports/${report.id}`)}
       loading={loading}
       error={error}
     />

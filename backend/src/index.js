@@ -121,6 +121,19 @@ app.get('/api/reports', async (req, res) => {
   }
 });
 
+app.get('/api/reports/:id', async (req, res) => {
+  try {
+    const report = await prisma.report.findUnique({
+      where: { id: req.params.id },
+      include: { project: true, tasks: { include: { task: true } } },
+    });
+    if (!report) return res.status(404).json({ error: 'Report not found' });
+    res.json(report);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.post('/api/reports', async (req, res) => {
   try {
     const { projectId, month, year } = req.body;
@@ -131,6 +144,35 @@ app.post('/api/reports', async (req, res) => {
     res.status(201).json(report);
   } catch (error) {
     res.status(400).json({ error: error.message });
+  }
+});
+
+// API Routes - Report Tasks
+app.post('/api/report-tasks', async (req, res) => {
+  try {
+    const { reportId, taskId, dayOfMonth, hours } = req.body;
+    const reportTask = await prisma.reportTask.create({
+      data: { reportId, taskId, dayOfMonth, hours },
+      include: { task: true },
+    });
+    res.status(201).json(reportTask);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.get('/api/reports/:reportId/tasks/:dayOfMonth', async (req, res) => {
+  try {
+    const tasks = await prisma.reportTask.findMany({
+      where: {
+        reportId: req.params.reportId,
+        dayOfMonth: parseInt(req.params.dayOfMonth),
+      },
+      include: { task: true },
+    });
+    res.json(tasks);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
   }
 });
 

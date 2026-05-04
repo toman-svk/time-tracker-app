@@ -91,6 +91,28 @@ const api = {
     if (!response.ok) throw new Error('Failed to create report');
     return response.json();
   },
+
+  getReport: async (id) => {
+    const response = await fetch(`${API_BASE_URL}/reports/${id}`);
+    if (!response.ok) throw new Error('Failed to fetch report');
+    return response.json();
+  },
+
+  createReportTask: async (data) => {
+    const response = await fetch(`${API_BASE_URL}/report-tasks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) throw new Error('Failed to create report task');
+    return response.json();
+  },
+
+  getReportTasksByDay: async (reportId, dayOfMonth) => {
+    const response = await fetch(`${API_BASE_URL}/reports/${reportId}/tasks/${dayOfMonth}`);
+    if (!response.ok) throw new Error('Failed to fetch tasks');
+    return response.json();
+  },
 };
 
 export default api;

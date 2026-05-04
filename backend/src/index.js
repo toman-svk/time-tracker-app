@@ -1,0 +1,145 @@
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const { PrismaClient } = require('@prisma/client');
+
+const app = express();
+const prisma = new PrismaClient();
+const PORT = process.env.PORT || 3000;
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+
+// Health check
+app.get('/health', (req, res) => {
+  res.json({ status: 'OK', timestamp: new Date() });
+});
+
+// API Routes - Clients
+app.get('/api/clients', async (req, res) => {
+  try {
+    const clients = await prisma.client.findMany({
+      include: { projects: true },
+    });
+    res.json(clients);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/clients', async (req, res) => {
+  try {
+    const { name } = req.body;
+    const client = await prisma.client.create({
+      data: { name },
+    });
+    res.status(201).json(client);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// API Routes - Projects
+app.get('/api/projects', async (req, res) => {
+  try {
+    const projects = await prisma.project.findMany({
+      include: { client: true, tags: true, tasks: true, rates: true },
+    });
+    res.json(projects);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/projects/:id', async (req, res) => {
+  try {
+    const project = await prisma.project.findUnique({
+      where: { id: req.params.id },
+      include: { client: true, tags: true, tasks: true, rates: true },
+    });
+    if (!project) return res.status(404).json({ error: 'Project not found' });
+    res.json(project);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/projects', async (req, res) => {
+  try {
+    const { name, clientId } = req.body;
+    const project = await prisma.project.create({
+      data: { name, clientId },
+    });
+    res.status(201).json(project);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// API Routes - Tasks
+app.get('/api/tasks', async (req, res) => {
+  try {
+    const tasks = await prisma.task.findMany({
+      include: { project: true, tags: { include: { tag: true } } },
+    });
+    res.json(tasks);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/tasks', async (req, res) => {
+  try {
+    const { title, projectId, description, startTime, endTime, tagIds } = req.body;
+    const task = await prisma.task.create({
+      data: {
+        title,
+        projectId,
+        description,
+        startTime: new Date(startTime),
+        endTime: endTime ? new Date(endTime) : null,
+        tags: {
+          create: tagIds?.map(tagId => ({ tagId })) || [],
+        },
+      },
+      include: { tags: { include: { tag: true } } },
+    });
+    res.status(201).json(task);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.put('/api/tasks/:id/stop', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const task = await prisma.task.update({
+      where: { id },
+      data: {
+        endTime: new Date(),
+        isRunning: false,
+      },
+    });
+    res.json(task);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// Error handling
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).json({ error: 'Internal server error' });
+});
+
+// Server startup
+app.listen(PORT, () => {
+  console.log(`✅ Server running on http://localhost:${PORT}`);
+});
+
+// Graceful shutdown
+process.on('SIGINT', async () => {
+  await prisma.$disconnect();
+  process.exit(0);
+});

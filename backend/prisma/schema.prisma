@@ -1,0 +1,87 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Clients - zoznam klientov
+model Client {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  projects  Project[]
+}
+
+// Projects - priradené ku klientom
+model Project {
+  id        String     @id @default(cuid())
+  name      String
+  clientId  String
+  client    Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  tags      Tag[]
+  tasks     Task[]
+  rates     Rate[]
+
+  @@unique([name, clientId])
+}
+
+// Tags - priradené ku projektom
+model Tag {
+  id        String     @id @default(cuid())
+  name      String
+  projectId String
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  tasks     TaskTag[]
+
+  @@unique([name, projectId])
+}
+
+// Tasks - priradené ku projektom
+model Task {
+  id          String     @id @default(cuid())
+  title       String
+  projectId   String
+  project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  description String?
+  startTime   DateTime
+  endTime     DateTime?
+  duration    Int?       // duration in minutes
+  isRunning   Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  tags        TaskTag[]
+}
+
+// Junction table pre Task <-> Tag many-to-many
+model TaskTag {
+  taskId String
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  tagId  String
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, tagId])
+}
+
+// Rates - sadzby na manday, priradené ku projektom a časovým obdobiam
+model Rate {
+  id        String    @id @default(cuid())
+  projectId String
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  hourlyRate Float
+  validFrom DateTime  // od tohto dátumu je sadzba platná
+  validUntil DateTime? // až do tohto dátumu (null = bez konca)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([projectId, validFrom])
+}

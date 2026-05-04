@@ -1,0 +1,79 @@
+.home-container {
+  width: 100%;
+  max-width: 500px;
+  padding: 20px;
+}
+
+.home-card {
+  padding: 32px 24px;
+}
+
+.home-header {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.home-header h1 {
+  font-size: 32px;
+  margin-bottom: 8px;
+}
+
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.menu-button {
+  background: #4f46e5;
+  color: white;
+  padding: 24px 12px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.menu-button:hover {
+  background: #4338ca;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.menu-icon {
+  font-size: 28px;
+}
+
+.menu-label {
+  font-size: 14px;
+}
+
+@media (max-width: 480px) {
+  .home-card {
+    padding: 24px 16px;
+  }
+
+  .home-header h1 {
+    font-size: 24px;
+  }
+
+  .menu-grid {
+    gap: 12px;
+  }
+
+  .menu-button {
+    padding: 20px 8px;
+  }
+
+  .menu-icon {
+    font-size: 24px;
+  }
+}

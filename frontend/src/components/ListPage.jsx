@@ -1,0 +1,144 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import './ListPage.css';
+
+export default function ListPage({
+  title,
+  icon,
+  items = [],
+  columns = [],
+  onAdd,
+  loading = false,
+  error = null,
+}) {
+  const navigate = useNavigate();
+  const [showForm, setShowForm] = useState(false);
+  const [formData, setFormData] = useState({});
+
+  const handleInputChange = (field, value) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await onAdd(formData);
+      setFormData({});
+      setShowForm(false);
+    } catch (err) {
+      console.error('Error adding item:', err);
+    }
+  };
+
+  return (
+    <div className="list-page">
+      <div className="list-container">
+        {/* Header */}
+        <div className="card">
+          <div className="list-header">
+            <div className="list-title">
+              <span className="list-icon">{icon}</span>
+              <h1>{title}</h1>
+            </div>
+            <button
+              onClick={() => navigate('/')}
+              className="btn btn-secondary"
+            >
+              ← Back
+            </button>
+          </div>
+
+          {/* Add Button */}
+          <button
+            onClick={() => setShowForm(!showForm)}
+            className="btn btn-primary btn-block mt-2"
+          >
+            {showForm ? '✕ Cancel' : '+ Add New'}
+          </button>
+        </div>
+
+        {/* Add Form */}
+        {showForm && (
+          <div className="card">
+            <form onSubmit={handleSubmit} className="add-form">
+              {columns.map((col) => (
+                <div key={col.key} className="form-group">
+                  <label>{col.label}</label>
+                  {col.type === 'select' ? (
+                    <select
+                      value={formData[col.key] || ''}
+                      onChange={(e) => handleInputChange(col.key, e.target.value)}
+                      required
+                    >
+                      <option value="">Select {col.label}</option>
+                      {col.options?.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type={col.type || 'text'}
+                      value={formData[col.key] || ''}
+                      onChange={(e) => handleInputChange(col.key, e.target.value)}
+                      placeholder={col.label}
+                      required
+                    />
+                  )}
+                </div>
+              ))}
+              <button type="submit" className="btn btn-success btn-block">
+                Save
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* Error Message */}
+        {error && (
+          <div className="alert alert-error">
+            {error}
+          </div>
+        )}
+
+        {/* Loading */}
+        {loading && (
+          <div className="loading">Loading...</div>
+        )}
+
+        {/* Items List */}
+        {!loading && items.length === 0 ? (
+          <div className="card text-center">
+            <p className="text-muted">
+              No {title.toLowerCase()} yet. Click "Add New" to create one.
+            </p>
+          </div>
+        ) : (
+          <div className="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  {columns.map((col) => (
+                    <th key={col.key}>{col.label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item, idx) => (
+                  <tr key={item.id || idx}>
+                    {columns.map((col) => (
+                      <td key={col.key}>
+                        {col.render ? col.render(item) : item[col.key]}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

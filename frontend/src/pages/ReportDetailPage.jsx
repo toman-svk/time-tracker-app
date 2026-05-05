@@ -1,11 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import html2pdf from 'html2pdf.js';
 import api from '../api/client';
+import PrintableReport from '../components/PrintableReport';
 import './ReportDetailPage.css';
 
 export default function ReportDetailPage() {
   const { reportId } = useParams();
   const navigate = useNavigate();
+  const printRef = useRef();
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -25,6 +28,27 @@ export default function ReportDetailPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const exportToPDF = () => {
+    if (!printRef.current) return;
+
+    const monthNames = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    const filename = `${report.project.name}_${monthNames[report.month - 1]}_${report.year}.pdf`;
+
+    const opt = {
+      margin: 10,
+      filename: filename,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2 },
+      jsPDF: { orientation: 'portrait', unit: 'mm', format: 'a4' },
+      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
+    };
+
+    html2pdf().set(opt).from(printRef.current).save();
   };
 
   if (loading) return <div className="loading">Loading...</div>;
@@ -63,9 +87,14 @@ export default function ReportDetailPage() {
                 {monthNames[report.month - 1]} {report.year}
               </p>
             </div>
-            <button onClick={() => navigate('/reports')} className="btn btn-secondary">
-              ← Back
-            </button>
+            <div className="header-buttons">
+              <button onClick={exportToPDF} className="btn btn-success">
+                ↓ Export PDF
+              </button>
+              <button onClick={() => navigate('/reports')} className="btn btn-secondary">
+                ← Back
+              </button>
+            </div>
           </div>
 
           <div className="report-stats">
@@ -108,6 +137,11 @@ export default function ReportDetailPage() {
               ))}
             </tbody>
           </table>
+        </div>
+
+        {/* Hidden PrintableReport for PDF export */}
+        <div style={{ display: 'none' }}>
+          <PrintableReport report={report} forwardedRef={printRef} />
         </div>
       </div>
     </div>

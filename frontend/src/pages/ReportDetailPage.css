@@ -16,6 +16,11 @@
   gap: 20px;
 }
 
+.header-buttons {
+  display: flex;
+  gap: 12px;
+}
+
 .report-header h1 {
   font-size: 28px;
   margin: 0 0 8px 0;

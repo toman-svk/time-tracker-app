@@ -26,8 +26,17 @@ main() {
   fi
 
   cd "$APP_DIR"
+  BEFORE=$(git rev-parse HEAD)
   git fetch -q origin "$BRANCH"
   git reset -q --hard "origin/$BRANCH"
+
+  # Ak nová verzia mení tento skript, shell by dokončil ešte starý (načítal ho celý pred resetom).
+  # Spusti preto rovno nový skript. Zámok sa uvoľní a nový skript si ho hneď vezme znova.
+  if [ "${DEPLOY_REEXEC:-}" != 1 ] && ! git diff --quiet "$BEFORE" HEAD -- deploy/deploy.sh; then
+    echo "deploy.sh sa zmenil, pokračujem novou verziou."
+    exec 9>&-
+    DEPLOY_REEXEC=1 exec "$APP_DIR/deploy/deploy.sh" "$@"
+  fi
   echo "Verzia: $(git log -1 --format='%h %s')"
 
   cd "$COMPOSE_DIR"

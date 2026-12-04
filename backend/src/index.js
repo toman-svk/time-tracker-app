@@ -1,4 +1,6 @@
 require('dotenv').config();
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const { PrismaClient } = require('@prisma/client');
@@ -6,15 +8,24 @@ const { PrismaClient } = require('@prisma/client');
 const app = express();
 const prisma = new PrismaClient();
 const PORT = process.env.PORT || 3000;
+// Zbuildený frontend (v Docker image ho sem kopíruje Dockerfile). Lokálne beží frontend cez `vite`.
+const WEB_DIR = process.env.WEB_DIR || path.join(__dirname, '..', 'public');
 
 // Middleware
 app.use(cors());
 app.use(express.json());
 
-// Health check
-app.get('/health', (req, res) => {
-  res.json({ status: 'OK', timestamp: new Date() });
-});
+// Health check (/api/health kontroluje deploy/deploy.sh po nasadení)
+const health = async (req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: 'OK', timestamp: new Date() });
+  } catch (error) {
+    res.status(503).json({ status: 'DB_ERROR', error: error.message });
+  }
+};
+app.get('/health', health);
+app.get('/api/health', health);
 
 // API Routes - Clients
 app.get('/api/clients', async (req, res) => {
@@ -362,6 +373,28 @@ app.put('/api/tags/:id', async (req, res) => {
   }
 });
 
+// Neznáma API cesta
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'Not found' });
+});
+
+// Frontend: statické súbory + SPA fallback na index.html (React Router)
+if (fs.existsSync(path.join(WEB_DIR, 'index.html'))) {
+  app.use(express.static(WEB_DIR, {
+    index: false,
+    setHeaders: (res, filePath) => {
+      if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    },
+  }));
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(WEB_DIR, 'index.html'));
+  });
+}
+
 // Error handling
 app.use((err, req, res, next) => {
   console.error(err);
@@ -373,8 +406,10 @@ app.listen(PORT, () => {
   console.log(`✅ Server running on http://localhost:${PORT}`);
 });
 
-// Graceful shutdown
-process.on('SIGINT', async () => {
-  await prisma.$disconnect();
-  process.exit(0);
-});
+// Graceful shutdown (SIGTERM posiela Docker pri reštarte kontajnera)
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, async () => {
+    await prisma.$disconnect();
+    process.exit(0);
+  });
+}

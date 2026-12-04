@@ -1,0 +1,19 @@
+# Kontrola pri každom pull requeste a pred nasadením (deploy.yml ju volá cez workflow_call):
+# Docker image sa musí dať zbuildiť, inak sa na server nič nenasadí.
+name: Build
+
+on:
+  pull_request:
+  workflow_call:
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Docker build
+        run: docker build -t timetracker:ci .
+      - name: Backend sa spustí a frontend je v image
+        run: |
+          docker run --rm timetracker:ci sh -c 'node --check src/index.js && test -f public/index.html'

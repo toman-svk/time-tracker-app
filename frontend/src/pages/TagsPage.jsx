@@ -66,6 +66,7 @@ export default function TagsPage() {
       onAdd={handleAdd}
       loading={loading}
       error={error}
+      entityType="tags"
     />
   );
 }

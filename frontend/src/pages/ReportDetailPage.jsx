@@ -1,17 +1,18 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import html2pdf from 'html2pdf.js';
 import api from '../api/client';
-import PrintableReport from '../components/PrintableReport';
 import './ReportDetailPage.css';
 
 export default function ReportDetailPage() {
   const { reportId } = useParams();
   const navigate = useNavigate();
-  const printRef = useRef();
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [editedName, setEditedName] = useState('');
+  const [isEditingParams, setIsEditingParams] = useState(false);
+  const [editedRate, setEditedRate] = useState('');
 
   useEffect(() => {
     fetchReport();
@@ -30,25 +31,63 @@ export default function ReportDetailPage() {
     }
   };
 
-  const exportToPDF = () => {
-    if (!printRef.current) return;
+  const viewPrintPreview = () => {
+    navigate(`/reports/${reportId}/print`);
+  };
 
-    const monthNames = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
-    ];
-    const filename = `${report.project.name}_${monthNames[report.month - 1]}_${report.year}.pdf`;
+  const startEditingName = () => {
+    setEditedName(report.project.name);
+    setIsEditingName(true);
+  };
 
-    const opt = {
-      margin: 10,
-      filename: filename,
-      image: { type: 'jpeg', quality: 0.98 },
-      html2canvas: { scale: 2 },
-      jsPDF: { orientation: 'portrait', unit: 'mm', format: 'a4' },
-      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
-    };
+  const saveName = async () => {
+    if (!editedName.trim()) {
+      setIsEditingName(false);
+      return;
+    }
 
-    html2pdf().set(opt).from(printRef.current).save();
+    try {
+      const updatedProject = await api.updateProject(report.project.id, {
+        ...report.project,
+        name: editedName,
+      });
+      setReport({
+        ...report,
+        project: updatedProject,
+      });
+      setIsEditingName(false);
+    } catch (err) {
+      setError('Failed to update project name');
+    }
+  };
+
+  const cancelEdit = () => {
+    setIsEditingName(false);
+    setEditedName('');
+  };
+
+  const startEditingParams = () => {
+    setEditedRate(report.rate || '');
+    setIsEditingParams(true);
+  };
+
+  const saveParams = async () => {
+    try {
+      const updatedReport = await api.updateReport(reportId, {
+        ...report,
+        rate: editedRate ? parseFloat(editedRate) : null,
+      });
+      setReport(updatedReport);
+      setIsEditingParams(false);
+      setError(null);
+    } catch (err) {
+      setError('Failed to update report parameters');
+    }
+  };
+
+  const cancelEditParams = () => {
+    setIsEditingParams(false);
+    setEditedRate('');
   };
 
   if (loading) return <div className="loading">Loading...</div>;
@@ -81,15 +120,38 @@ export default function ReportDetailPage() {
         {/* Header */}
         <div className="card">
           <div className="report-header">
-            <div>
-              <h1>{report.project.name}</h1>
+            <div className="report-title">
+              {isEditingName ? (
+                <div className="edit-name-form">
+                  <input
+                    type="text"
+                    value={editedName}
+                    onChange={(e) => setEditedName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') saveName();
+                      if (e.key === 'Escape') cancelEdit();
+                    }}
+                    autoFocus
+                    className="edit-name-input"
+                  />
+                  <button onClick={saveName} className="btn btn-sm btn-success">Save</button>
+                  <button onClick={cancelEdit} className="btn btn-sm btn-secondary">Cancel</button>
+                </div>
+              ) : (
+                <h1 onClick={startEditingName} className="editable-title">
+                  {report.project.name}
+                </h1>
+              )}
               <p className="text-muted">
                 {monthNames[report.month - 1]} {report.year}
               </p>
             </div>
             <div className="header-buttons">
-              <button onClick={exportToPDF} className="btn btn-success">
-                ↓ Export PDF
+              <button onClick={viewPrintPreview} className="btn btn-success">
+                🖨️ Print Preview
+              </button>
+              <button onClick={startEditingParams} className="btn btn-primary">
+                ⚙️ Edit Parameters
               </button>
               <button onClick={() => navigate('/reports')} className="btn btn-secondary">
                 ← Back
@@ -106,7 +168,42 @@ export default function ReportDetailPage() {
               <div className="stat-value">{report.tasks?.length || 0}</div>
               <div className="stat-label">Tasks</div>
             </div>
+            {report.rate && (
+              <>
+                <div className="stat">
+                  <div className="stat-value">${report.rate.toFixed(2)}</div>
+                  <div className="stat-label">Hourly Rate</div>
+                </div>
+                <div className="stat">
+                  <div className="stat-value">${(totalHours * report.rate).toFixed(2)}</div>
+                  <div className="stat-label">Total Value</div>
+                </div>
+              </>
+            )}
           </div>
+
+          {isEditingParams && (
+            <div className="edit-params-form">
+              <h3>Edit Report Parameters</h3>
+              <div className="form-group">
+                <label htmlFor="rate">Hourly Rate ($)</label>
+                <input
+                  id="rate"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={editedRate}
+                  onChange={(e) => setEditedRate(e.target.value)}
+                  placeholder="Enter hourly rate"
+                  className="form-input"
+                />
+              </div>
+              <div className="form-buttons">
+                <button onClick={saveParams} className="btn btn-success">Save</button>
+                <button onClick={cancelEditParams} className="btn btn-secondary">Cancel</button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Days Table */}
@@ -137,11 +234,6 @@ export default function ReportDetailPage() {
               ))}
             </tbody>
           </table>
-        </div>
-
-        {/* Hidden PrintableReport for PDF export */}
-        <div style={{ display: 'none' }}>
-          <PrintableReport report={report} forwardedRef={printRef} />
         </div>
       </div>
     </div>

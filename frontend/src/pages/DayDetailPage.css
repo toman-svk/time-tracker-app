@@ -57,6 +57,90 @@
   gap: 16px;
 }
 
+.tasks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.task-item {
+  padding: 16px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1px solid #e5e7eb;
+}
+
+.task-display {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.task-display:hover {
+  background: #f9fafb;
+}
+
+.task-info {
+  flex: 1;
+}
+
+.task-info h4 {
+  margin: 0 0 4px 0;
+  font-size: 16px;
+  color: #333;
+}
+
+.task-info p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.task-hint {
+  font-size: 12px;
+  color: #999;
+  font-style: italic;
+}
+
+.task-edit-form {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.task-edit-inputs {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  flex: 1;
+}
+
+.task-edit-inputs .form-group {
+  margin-bottom: 0;
+  flex: 1;
+  max-width: 120px;
+}
+
+.task-edit-inputs .form-group label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.task-edit-inputs .form-input {
+  width: 100%;
+  padding: 8px;
+  font-size: 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+}
+
+.task-buttons {
+  display: flex;
+  gap: 8px;
+}
+
 @media (max-width: 768px) {
   .day-detail-page {
     padding: 12px;

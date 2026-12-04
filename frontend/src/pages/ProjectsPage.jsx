@@ -73,6 +73,7 @@ export default function ProjectsPage() {
       onAdd={handleAdd}
       loading={loading}
       error={error}
+      entityType="projects"
     />
   );
 }

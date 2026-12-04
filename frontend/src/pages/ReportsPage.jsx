@@ -91,11 +91,13 @@ export default function ReportsPage() {
           options: monthNames.map((name, idx) => ({ value: idx + 1, label: name })),
         },
         { key: 'year', label: 'Year', type: 'number' },
+        { key: 'rate', label: 'Hourly Rate (optional)', type: 'number', step: '0.01', required: false },
       ]}
       onAdd={handleAdd}
       onRowClick={(report) => navigate(`/reports/${report.id}`)}
       loading={loading}
       error={error}
+      entityType="reports"
     />
   );
 }

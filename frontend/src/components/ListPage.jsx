@@ -12,6 +12,7 @@ export default function ListPage({
   onRowClick,
   loading = false,
   error = null,
+  entityType = null,
 }) {
   const navigate = useNavigate();
   const [showForm, setShowForm] = useState(false);
@@ -31,6 +32,8 @@ export default function ListPage({
           delete dataToSend[key];
         } else if (key === 'month' || key === 'year') {
           dataToSend[key] = parseInt(dataToSend[key], 10);
+        } else if (key === 'rate') {
+          dataToSend[key] = parseFloat(dataToSend[key]);
         }
       });
       await onAdd(dataToSend);
@@ -79,7 +82,7 @@ export default function ListPage({
                     <select
                       value={formData[col.key] || ''}
                       onChange={(e) => handleInputChange(col.key, e.target.value)}
-                      required
+                      required={col.required !== false}
                     >
                       <option value="">Select {col.label}</option>
                       {col.options?.map((opt) => (
@@ -88,13 +91,34 @@ export default function ListPage({
                         </option>
                       ))}
                     </select>
+                  ) : col.type === 'checkboxes' ? (
+                    <div className="checkboxes-group">
+                      {col.options?.map((opt) => (
+                        <label key={opt.value} className="checkbox-label">
+                          <input
+                            type="checkbox"
+                            checked={formData[col.key]?.includes(opt.value) || false}
+                            onChange={(e) => {
+                              const arr = formData[col.key] || [];
+                              if (e.target.checked) {
+                                handleInputChange(col.key, [...arr, opt.value]);
+                              } else {
+                                handleInputChange(col.key, arr.filter(v => v !== opt.value));
+                              }
+                            }}
+                          />
+                          {opt.label}
+                        </label>
+                      ))}
+                    </div>
                   ) : (
                     <input
                       type={col.type || 'text'}
                       value={formData[col.key] || ''}
                       onChange={(e) => handleInputChange(col.key, e.target.value)}
                       placeholder={col.label}
-                      required
+                      step={col.step || undefined}
+                      required={col.required !== false}
                     />
                   )}
                 </div>
@@ -137,7 +161,17 @@ export default function ListPage({
               </thead>
               <tbody>
                 {items.map((item, idx) => (
-                  <tr key={item.id || idx} onClick={() => onRowClick && onRowClick(item)} style={{ cursor: onRowClick ? 'pointer' : 'default' }}>
+                  <tr
+                    key={item.id || idx}
+                    onClick={() => {
+                      if (onRowClick) {
+                        onRowClick(item);
+                      } else if (entityType) {
+                        navigate(`/${entityType}/${item.id}/edit`);
+                      }
+                    }}
+                    style={{ cursor: (onRowClick || entityType) ? 'pointer' : 'default' }}
+                  >
                     {columns.map((col) => (
                       <td key={col.key}>
                         {col.render ? col.render(item) : item[col.key]}

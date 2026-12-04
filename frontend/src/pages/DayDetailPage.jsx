@@ -13,6 +13,8 @@ export default function DayDetailPage() {
   const [error, setError] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({ taskId: '', hours: 0.5 });
+  const [editingTaskId, setEditingTaskId] = useState(null);
+  const [editingHours, setEditingHours] = useState('');
 
   useEffect(() => {
     fetchData();
@@ -54,6 +56,57 @@ export default function DayDetailPage() {
       await fetchData();
     } catch (err) {
       setError(err.message);
+    }
+  };
+
+  const startEditingTask = (taskId, currentHours) => {
+    setEditingTaskId(taskId);
+    setEditingHours(currentHours.toString());
+  };
+
+  const saveEditTask = async (taskId) => {
+    try {
+      // Find the task to get its ID for API call
+      const taskToUpdate = tasks.find(t => t.id === taskId);
+      if (!taskToUpdate) return;
+
+      // Since we don't have a direct update API for reportTask, we need to delete and recreate
+      // Or update the task hours - let's check if there's an API for this
+      // For now, we'll use a workaround by deleting and recreating
+
+      // Actually, we need to add an update endpoint. For now, let's just update the local state
+      // and make an API call. But first, let me check what we can do.
+
+      // Delete the old record and create a new one
+      await api.deleteReportTask(taskId);
+      await api.createReportTask({
+        reportId,
+        taskId: taskToUpdate.task.id,
+        dayOfMonth: parseInt(dayOfMonth),
+        hours: parseFloat(editingHours),
+      });
+
+      setEditingTaskId(null);
+      setEditingHours('');
+      await fetchData();
+    } catch (err) {
+      setError('Failed to update task');
+    }
+  };
+
+  const cancelEditTask = () => {
+    setEditingTaskId(null);
+    setEditingHours('');
+  };
+
+  const handleDeleteTask = async (taskId) => {
+    if (window.confirm('Are you sure you want to delete this task?')) {
+      try {
+        await api.deleteReportTask(taskId);
+        await fetchData();
+      } catch (err) {
+        setError('Failed to delete task');
+      }
     }
   };
 
@@ -156,23 +209,64 @@ export default function DayDetailPage() {
             <p className="text-muted">No tasks for this day. Click "Add Task" to add one.</p>
           </div>
         ) : (
-          <div className="table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>Task</th>
-                  <th>Hours</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tasks.map((reportTask) => (
-                  <tr key={reportTask.id}>
-                    <td>{reportTask.task.title}</td>
-                    <td>{reportTask.hours.toFixed(1)} h</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="tasks-list">
+            {tasks.map((reportTask) => (
+              <div key={reportTask.id} className="task-item card">
+                {editingTaskId === reportTask.id ? (
+                  // Edit mode
+                  <div className="task-edit-form">
+                    <div className="task-info">
+                      <h4>{reportTask.task.title}</h4>
+                    </div>
+                    <div className="task-edit-inputs">
+                      <div className="form-group">
+                        <label>Hours</label>
+                        <input
+                          type="number"
+                          step="0.5"
+                          min="0.5"
+                          value={editingHours}
+                          onChange={(e) => setEditingHours(e.target.value)}
+                          className="form-input"
+                        />
+                      </div>
+                      <div className="task-buttons">
+                        <button
+                          onClick={() => saveEditTask(reportTask.id)}
+                          className="btn btn-sm btn-success"
+                        >
+                          Save
+                        </button>
+                        <button
+                          onClick={cancelEditTask}
+                          className="btn btn-sm btn-secondary"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          onClick={() => handleDeleteTask(reportTask.id)}
+                          className="btn btn-sm btn-danger"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  // Display mode - clickable
+                  <div
+                    className="task-display"
+                    onClick={() => startEditingTask(reportTask.id, reportTask.hours)}
+                  >
+                    <div className="task-info">
+                      <h4>{reportTask.task.title}</h4>
+                      <p className="text-muted">{reportTask.hours.toFixed(1)} h</p>
+                    </div>
+                    <div className="task-hint">Click to edit</div>
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         )}
       </div>

@@ -5,12 +5,14 @@ import api from '../api/client';
 export default function TasksPage() {
   const [tasks, setTasks] = useState([]);
   const [projects, setProjects] = useState([]);
+  const [allTags, setAllTags] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     fetchTasks();
     fetchProjects();
+    fetchAllTags();
   }, []);
 
   const fetchTasks = async () => {
@@ -32,6 +34,15 @@ export default function TasksPage() {
       setProjects(data);
     } catch (err) {
       console.error('Failed to fetch projects:', err);
+    }
+  };
+
+  const fetchAllTags = async () => {
+    try {
+      const data = await api.getTags();
+      setAllTags(data);
+    } catch (err) {
+      console.error('Failed to fetch tags:', err);
     }
   };
 
@@ -77,10 +88,17 @@ export default function TasksPage() {
           options: projects.map((p) => ({ value: p.id, label: p.name })),
         },
         { key: 'description', label: 'Description (optional)', type: 'text' },
+        ...(allTags.length > 0 ? [{
+          key: 'tagIds',
+          label: 'Tags (optional)',
+          type: 'checkboxes',
+          options: allTags.map((t) => ({ value: t.id, label: `${t.name} (${t.project?.name || 'Unknown'})` })),
+        }] : []),
       ]}
       onAdd={handleAdd}
       loading={loading}
       error={error}
+      entityType="tasks"
     />
   );
 }

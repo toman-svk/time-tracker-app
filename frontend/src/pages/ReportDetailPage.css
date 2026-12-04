@@ -21,9 +21,49 @@
   gap: 12px;
 }
 
+.report-title {
+  flex: 1;
+}
+
 .report-header h1 {
   font-size: 28px;
   margin: 0 0 8px 0;
+}
+
+.editable-title {
+  cursor: pointer;
+  transition: all 0.2s ease;
+  padding: 8px;
+  border-radius: 4px;
+  margin: -8px 0 8px -8px;
+}
+
+.editable-title:hover {
+  background: #f0f0f0;
+  color: #7D2E2E;
+}
+
+.edit-name-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.edit-name-input {
+  flex: 1;
+  padding: 8px 12px;
+  font-size: 28px;
+  font-weight: 600;
+  border: 2px solid #FFC947;
+  border-radius: 4px;
+  font-family: inherit;
+}
+
+.edit-name-input:focus {
+  outline: none;
+  border-color: #7D2E2E;
+  box-shadow: 0 0 0 3px rgba(125, 46, 46, 0.1);
 }
 
 .report-header p {
@@ -32,7 +72,7 @@
 
 .report-stats {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 16px;
   margin-top: 24px;
 }
@@ -68,6 +108,53 @@
 .has-tasks {
   color: #10b981;
   font-weight: 600;
+}
+
+.edit-params-form {
+  background: #f9f9f9;
+  padding: 20px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  margin-top: 24px;
+}
+
+.edit-params-form h3 {
+  margin: 0 0 16px 0;
+  font-size: 16px;
+  color: #7D2E2E;
+}
+
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+}
+
+.form-input {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.form-input:focus {
+  outline: none;
+  border-color: #FFC947;
+  box-shadow: 0 0 0 3px rgba(255, 201, 71, 0.1);
+}
+
+.form-buttons {
+  display: flex;
+  gap: 8px;
 }
 
 @media (max-width: 768px) {

@@ -1,0 +1,11 @@
+# V /opt/n8n/Caddyfile nahraď celý blok tt.finbotics.eu týmto.
+# Frontend aj API servíruje kontajner timetracker, Authelia chráni celú doménu.
+tt.finbotics.eu {
+    forward_auth authelia:9091 {
+        uri /api/authz/forward-auth
+        copy_headers Remote-User Remote-Groups Remote-Email Remote-Name
+    }
+
+    encode gzip zstd
+    reverse_proxy timetracker:3000
+}

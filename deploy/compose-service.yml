@@ -1,0 +1,11 @@
+# Vlož pod `services:` do /opt/n8n/docker-compose.yml (namiesto starej služby tt-api)
+  timetracker:
+    build: /opt/finbotics-time-tracker
+    restart: always
+    env_file: /opt/finbotics-time-tracker/.env
+    environment:
+      - TZ=Europe/Bratislava
+    depends_on:
+      - postgres
+    networks:
+      - web

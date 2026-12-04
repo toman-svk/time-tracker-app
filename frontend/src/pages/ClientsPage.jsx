@@ -49,6 +49,7 @@ export default function ClientsPage() {
       onAdd={handleAdd}
       loading={loading}
       error={error}
+      entityType="clients"
     />
   );
 }

@@ -1,11 +1,11 @@
-# Vlož pod `services:` do /opt/n8n/docker-compose.yml (namiesto starej služby tt-api)
+# Služba v /opt/n8n/docker-compose.yml (pod `services:`)
   timetracker:
     build: /opt/finbotics-time-tracker
     restart: always
-    env_file: /opt/finbotics-time-tracker/.env
+    env_file: /opt/finbotics-time-tracker/.env   # NOCODB_URL, NOCODB_TOKEN, NOCODB_BASE_ID
     environment:
       - TZ=Europe/Bratislava
     depends_on:
-      - postgres
+      - nocodb
     networks:
       - web

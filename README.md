@@ -10,75 +10,73 @@ a exportom do PDF.
 | Časť | Technológia |
 |---|---|
 | Frontend | React + Vite (`frontend/`), v produkcii zbuildený do image a servírovaný backendom |
-| Backend | Node.js + Express 5 + Prisma 5 (`backend/`) |
-| Databáza | PostgreSQL v kontajneri `postgres` na serveri, databáza `timetracker` |
+| Backend | Node.js + Express 5 (`backend/`), dáta cez NocoDB REST API v2 (`backend/src/nocodb.js`) |
+| Dáta | NocoDB https://data.finbotics.eu, base **Time Tracker** (rovnako ako dochádzka a Firmana) |
 | Server | Hetzner `n8n-prod`, služba `timetracker` v `/opt/n8n/docker-compose.yml` |
 | Prístup | Caddy → `forward_auth` Authelia → `timetracker:3000` |
 
 Repo je na serveri naklonované v `/opt/finbotics-time-tracker`. Jeden Docker image (`Dockerfile`)
 obsahuje backend aj zbuildený frontend. API je na `/api/*`, všetko ostatné je React appka.
+K NocoDB sa backend pripája interne cez `http://nocodb:8080`, token zostáva len na serveri.
+
+### Tabuľky v NocoDB
+
+Backend ich pri štarte nájde v base podľa názvu a chýbajúce tabuľky alebo stĺpce vytvorí sám
+(`ensureSchema` v `backend/src/nocodb.js`). Väzby sú obyčajné číselné stĺpce `*_id` s `Id` riadku.
+
+| Tabuľka | Stĺpce |
+|---|---|
+| `clients` | `name` |
+| `projects` | `name`, `client_id` |
+| `tags` | `name`, `project_id` |
+| `tasks` | `title`, `description`, `project_id`, `tag_ids` (Id tagov oddelené čiarkou, napr. `3,7`) |
+| `rates` | `project_id`, `hourly_rate`, `valid_from`, `valid_until` |
+| `reports` | `project_id`, `month`, `year`, `rate` (hodinová sadzba) |
+| `report_entries` | `report_id`, `task_id`, `day_of_month`, `hours` |
+
+Každá tabuľka má aj `created_at`. Záznamy sa dajú upravovať priamo v NocoDB, appka ich hneď uvidí.
 
 ## Postup pri zmene
 
-1. Zmena v kóde → push do vetvy → pull request (GitHub spustí kontrolu **Build**).
+1. Zmena v kóde → push do vetvy → pull request (GitHub spustí **Build**: testy API + Docker image).
 2. Merge do `main` → **Nasadenie** (`.github/workflows/deploy.yml`) sa cez SSH pripojí na server
    a spustí `deploy/deploy.sh`:
    - `git reset --hard origin/main` v `/opt/finbotics-time-tracker`
    - `docker compose build timetracker`
-   - `prisma db push` (schéma DB podľa `backend/prisma/schema.prisma`; zmenu, ktorá by mazala dáta, odmietne)
-   - reštart kontajnera a kontrola `/api/health`
-3. Ak build, zmena schémy alebo štart zlyhá, v logu akcie je dôvod. Pri chybe buildu alebo schémy beží ďalej predošlá verzia.
+   - reštart kontajnera a kontrola `/api/health` (overí aj spojenie s NocoDB)
+3. Ak build zlyhá, beží ďalej predošlá verzia. Dôvod je v logu akcie.
 
 Ručne: *Actions → Nasadenie → Run workflow*, alebo na serveri `/opt/finbotics-time-tracker/deploy/deploy.sh`.
 
 ## Lokálny vývoj
 
 ```bash
-# backend (potrebuje DATABASE_URL v backend/.env, pozri backend/.env.example)
-cd backend && npm install && npx prisma generate && npm run dev     # http://localhost:3000
+# backend: backend/.env podľa backend/.env.example (NOCODB_URL=https://data.finbotics.eu, token, base)
+cd backend && npm install && npm run dev     # http://localhost:3000
+npm test                                     # API nad napodobeninou NocoDB (bez siete)
 
 # frontend (VITE_API_URL vo frontend/.env ukazuje na lokálny backend)
-cd frontend && npm install && npm run dev                           # http://localhost:5173
+cd frontend && npm install && npm run dev    # http://localhost:5173
 ```
 
-Pri zmene schémy uprav `backend/prisma/schema.prisma`. Do databázy na serveri ju pri nasadení dostane `deploy.sh`.
+Na skúšanie odporúčam vlastnú testovaciu base v NocoDB, nech sa nemiešajú s ostrými dátami.
 
-## Automatické nasadenie
+## Nastavenie na serveri
+
+`/opt/finbotics-time-tracker/.env` (podľa `.env.example`, `chmod 600`):
+
+```
+NOCODB_URL=http://nocodb:8080
+NOCODB_TOKEN=…           # NocoDB → Account → Tokens
+NOCODB_BASE_ID=p…        # ID base Time Tracker (z URL v NocoDB)
+```
+
+Služba v `/opt/n8n/docker-compose.yml` je v `deploy/compose-service.yml`, blok pre Caddy v `deploy/Caddyfile.snippet`.
+
+### Automatické nasadenie (SSH kľúč pre GitHub)
 
 Rovnaké ako pri dochádzke a Firmane. Kľúč GitHubu je v `authorized_keys` obmedzený: nech pošle
 akýkoľvek príkaz, server spustí len `deploy/deploy.sh` a nedá shell.
-
-### Jednorazové nastavenie na serveri (prechod zo starého `tt-api` + `/opt/n8n/tt`)
-
-Až po zlúčení PR, ktorý pridal `deploy/`. Prvé spustenie akcie Nasadenie dovtedy zlyhá, lebo chýbajú secrets.
-
-```bash
-# 0) záloha databázy pre istotu
-docker exec n8n-postgres-1 pg_dump -U tt_app -Fc timetracker > /opt/n8n/backups/timetracker-pred-migraciou.dump
-
-# 1) repo na server
-git clone https://github.com/toman-svk/time-tracker-app /opt/finbotics-time-tracker
-
-# 2) .env s DATABASE_URL (prevezme sa zo súčasnej služby tt-api v docker-compose.yml)
-cd /opt/n8n
-grep -A15 '^  tt-api:' docker-compose.yml | grep -o 'DATABASE_URL=.*' > /opt/finbotics-time-tracker/.env
-chmod 600 /opt/finbotics-time-tracker/.env && cut -c1-30 /opt/finbotics-time-tracker/.env   # kontrola
-
-# 3) docker-compose.yml: službu tt-api nahraď obsahom deploy/compose-service.yml
-cp docker-compose.yml docker-compose.yml.bak-$(date +%F) && nano docker-compose.yml
-
-# 4) prvé nasadenie ručne (stará appka zatiaľ beží ďalej)
-/opt/finbotics-time-tracker/deploy/deploy.sh
-
-# 5) Caddyfile: blok tt.finbotics.eu nahraď obsahom deploy/Caddyfile.snippet a načítaj ho
-cp Caddyfile Caddyfile.bak-$(date +%F) && nano Caddyfile
-docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
-
-# 6) skontroluj https://tt.finbotics.eu, potom zmaž starý kontajner
-docker rm -f n8n-tt-api-1
-```
-
-Kľúč pre GitHub Actions:
 
 ```bash
 ssh-keygen -t ed25519 -f /root/.ssh/gh_timetracker -N "" -C "github actions -> deploy timetracker"
@@ -88,7 +86,7 @@ cat /root/.ssh/gh_timetracker                      # → secret DEPLOY_SSH_KEY (
 ssh-keyscan -t ed25519 159.69.192.72 2>/dev/null   # → secret DEPLOY_KNOWN_HOSTS
 ```
 
-V GitHube: *repo → Settings → Secrets and variables → Actions → New repository secret*:
+V GitHube: *repo → Settings → Secrets and variables → Actions*:
 
 | Secret | Hodnota |
 |---|---|
@@ -96,12 +94,19 @@ V GitHube: *repo → Settings → Secrets and variables → Actions → New repo
 | `DEPLOY_SSH_KEY` | súkromný kľúč z `/root/.ssh/gh_timetracker` |
 | `DEPLOY_KNOWN_HOSTS` | výstup `ssh-keyscan` |
 
-Potom *Actions → Nasadenie → Run workflow*. V logu má byť „Nasadené.“
-Súkromný kľúč môžeš po vložení do GitHubu zo servera zmazať, v `authorized_keys` ostáva verejný.
+### Prenos dát zo starej Postgres DB (jednorazovo, december 2026)
 
-Upratanie po prechode (voliteľné): `/opt/n8n/tt` a `/opt/n8n/tt-api` už nič nepoužíva. Riadok
-`./tt:/srv/tt:ro` pri službe caddy sa dá odstrániť (prejaví sa pri ďalšom `docker compose up -d caddy`).
+Pôvodne appka používala Prismu a Postgres databázu `timetracker` v kontajneri `postgres`.
+Dáta do NocoDB prenesie `backend/scripts/migrate-from-postgres.js` (Postgres len číta; ak už sú
+v NocoDB klienti, nespustí sa). Kontroluje počty riadkov aj súčet hodín.
+
+```bash
+docker compose -f /opt/n8n/docker-compose.yml run --rm --no-deps \
+  -e OLD_DATABASE_URL='postgresql://tt_app:…@postgres:5432/timetracker' \
+  timetracker node scripts/migrate-from-postgres.js
+```
 
 ## Zálohy
 
-Databázu `timetracker` zálohuje každú noc o 3:00 `/opt/n8n/backup-db.sh` (lokálne 14 dní, šifrovane na Google Drive 30 dní).
+Dáta sú v NocoDB, ktorej databázu (`nocodb`) zálohuje každú noc o 3:00 `/opt/n8n/backup-db.sh`
+(lokálne 14 dní, šifrovane na Google Drive 30 dní).

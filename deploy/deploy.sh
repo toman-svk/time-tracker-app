@@ -1,6 +1,6 @@
 #!/bin/sh
-# Nasadenie time trackera na serveri: stiahne main, zbuildí image `timetracker`,
-# zosúladí schému databázy a reštartne len tento kontajner.
+# Nasadenie time trackera na serveri: stiahne main, zbuildí image `timetracker`
+# a reštartne len tento kontajner. Tabuľky v NocoDB si appka pri štarte doplní sama.
 #
 #   /opt/finbotics-time-tracker/deploy/deploy.sh
 #
@@ -37,14 +37,6 @@ main() {
     exit 1
   fi
 
-  # Schéma DB podľa backend/prisma/schema.prisma, ešte pred výmenou kontajnera.
-  # Bez --accept-data-loss: zmenu, ktorá by zmazala dáta, Prisma odmietne a nasadenie sa zastaví.
-  if ! docker compose run --rm --no-deps -T "$SERVICE" npx prisma db push --skip-generate >/tmp/timetracker-db.log 2>&1; then
-    echo "Zmena schémy databázy zlyhala, beží ďalej predošlá verzia. Koniec logu:"
-    tail -n 20 /tmp/timetracker-db.log
-    exit 1
-  fi
-  grep -E "in sync|Your database" /tmp/timetracker-db.log | tail -n 1 || true
 
   docker compose up -d --no-deps "$SERVICE" >/dev/null 2>&1
 

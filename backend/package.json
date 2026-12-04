@@ -1,26 +1,22 @@
 {
   "name": "time-tracker-backend",
   "version": "1.0.0",
-  "description": "Time Tracker Backend API",
+  "description": "Time Tracker backend (Express + NocoDB)",
   "main": "src/index.js",
   "type": "commonjs",
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
-    "prisma:push": "prisma db push"
+    "test": "node --test test/*.test.js",
+    "migrate:postgres": "node scripts/migrate-from-postgres.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@prisma/client": "^5.22.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
-    "express": "^5.2.1"
-  },
-  "devDependencies": {
-    "prisma": "^5.22.0"
+    "express": "^5.2.1",
+    "pg": "^8.23.1"
   }
 }

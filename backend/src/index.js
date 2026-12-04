@@ -3,10 +3,9 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const cors = require('cors');
-const { PrismaClient } = require('@prisma/client');
+const store = require('./store');
 
 const app = express();
-const prisma = new PrismaClient();
 const PORT = process.env.PORT || 3000;
 // Zbuildený frontend (v Docker image ho sem kopíruje Dockerfile). Lokálne beží frontend cez `vite`.
 const WEB_DIR = process.env.WEB_DIR || path.join(__dirname, '..', 'public');
@@ -15,363 +14,66 @@ const WEB_DIR = process.env.WEB_DIR || path.join(__dirname, '..', 'public');
 app.use(cors());
 app.use(express.json());
 
+/** Obal pre async handler: chyby z NocoDB/validácie -> JSON odpoveď. */
+const h = (fn) => async (req, res) => {
+  try {
+    const result = await fn(req, res);
+    if (result === undefined) return; // handler už odpovedal sám
+    if (result === null) return res.status(404).json({ error: 'Not found' });
+    res.status(req.method === 'POST' ? 201 : 200).json(result);
+  } catch (error) {
+    const status = error instanceof store.HttpError ? error.status : 500;
+    if (status >= 500) console.error(error);
+    res.status(status).json({ error: error.message });
+  }
+};
+
 // Health check (/api/health kontroluje deploy/deploy.sh po nasadení)
 const health = async (req, res) => {
   try {
-    await prisma.$queryRaw`SELECT 1`;
+    await store.ping();
     res.json({ status: 'OK', timestamp: new Date() });
   } catch (error) {
-    res.status(503).json({ status: 'DB_ERROR', error: error.message });
+    res.status(503).json({ status: 'NOCODB_ERROR', error: error.message });
   }
 };
 app.get('/health', health);
 app.get('/api/health', health);
 
-// API Routes - Clients
-app.get('/api/clients', async (req, res) => {
-  try {
-    const clients = await prisma.client.findMany({
-      include: { projects: true },
-    });
-    res.json(clients);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
+// Klienti
+app.get('/api/clients', h(() => store.listClients()));
+app.get('/api/clients/:id', h((req) => store.getClient(req.params.id)));
+app.post('/api/clients', h((req) => store.createClient(req.body)));
+app.put('/api/clients/:id', h((req) => store.updateClient(req.params.id, req.body)));
 
-app.get('/api/clients/:id', async (req, res) => {
-  try {
-    const client = await prisma.client.findUnique({
-      where: { id: req.params.id },
-      include: { projects: true },
-    });
-    if (!client) return res.status(404).json({ error: 'Client not found' });
-    res.json(client);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
+// Projekty
+app.get('/api/projects', h(() => store.listProjects()));
+app.get('/api/projects/:id', h((req) => store.getProject(req.params.id)));
+app.post('/api/projects', h((req) => store.createProject(req.body)));
+app.put('/api/projects/:id', h((req) => store.updateProject(req.params.id, req.body)));
 
-app.post('/api/clients', async (req, res) => {
-  try {
-    const { name } = req.body;
-    const client = await prisma.client.create({
-      data: { name },
-    });
-    res.status(201).json(client);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-});
+// Tasky
+app.get('/api/tasks', h(() => store.listTasks()));
+app.get('/api/tasks/:id', h((req) => store.getTask(req.params.id)));
+app.post('/api/tasks', h((req) => store.createTask(req.body)));
+app.put('/api/tasks/:id', h((req) => store.updateTask(req.params.id, req.body)));
 
-app.put('/api/clients/:id', async (req, res) => {
-  try {
-    const { name } = req.body;
-    const client = await prisma.client.update({
-      where: { id: req.params.id },
-      data: { name },
-      include: { projects: true },
-    });
-    res.json(client);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-});
+// Reporty
+app.get('/api/reports', h(() => store.listReports()));
+app.get('/api/reports/:id', h((req) => store.getReport(req.params.id)));
+app.post('/api/reports', h((req) => store.createReport(req.body)));
+app.put('/api/reports/:id', h((req) => store.updateReport(req.params.id, req.body)));
 
-// API Routes - Projects
-app.get('/api/projects', async (req, res) => {
-  try {
-    const projects = await prisma.project.findMany({
-      include: { client: true, tags: true, tasks: true, rates: true },
-    });
-    res.json(projects);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
+// Hodiny v reporte
+app.post('/api/report-tasks', h((req) => store.createEntry(req.body)));
+app.delete('/api/report-tasks/:id', h((req) => store.deleteEntry(req.params.id)));
+app.get('/api/reports/:reportId/tasks/:dayOfMonth', h((req) => store.entriesByDay(req.params.reportId, req.params.dayOfMonth)));
 
-app.get('/api/projects/:id', async (req, res) => {
-  try {
-    const project = await prisma.project.findUnique({
-      where: { id: req.params.id },
-      include: { client: true, tags: true, tasks: true, rates: true },
-    });
-    if (!project) return res.status(404).json({ error: 'Project not found' });
-    res.json(project);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.post('/api/projects', async (req, res) => {
-  try {
-    const { name, clientId } = req.body;
-    const project = await prisma.project.create({
-      data: { name, clientId },
-    });
-    res.status(201).json(project);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-});
-
-app.put('/api/projects/:id', async (req, res) => {
-  try {
-    const { name, clientId } = req.body;
-    const project = await prisma.project.update({
-      where: { id: req.params.id },
-      data: { name, clientId },
-      include: { client: true, tags: true, tasks: true, rates: true },
-    });
-    res.json(project);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-});
-
-// API Routes - Tasks
-app.get('/api/tasks', async (req, res) => {
-  try {
-    const tasks = await prisma.task.findMany({
-      include: { project: true, tags: { include: { tag: true } } },
-    });
-    res.json(tasks);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.get('/api/tasks/:id', async (req, res) => {
-  try {
-    const task = await prisma.task.findUnique({
-      where: { id: req.params.id },
-      include: { project: true, tags: { include: { tag: true } } },
-    });
-    if (!task) return res.status(404).json({ error: 'Task not found' });
-    res.json(task);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.post('/api/tasks', async (req, res) => {
-  try {
-    const { title, projectId, description, tagIds } = req.body;
-    const task = await prisma.task.create({
-      data: {
-        title,
-        projectId,
-        description,
-        tags: {
-          create: tagIds?.map(tagId => ({ tagId })) || [],
-        },
-      },
-      include: { tags: { include: { tag: true } }, project: true },
-    });
-    res.status(201).json(task);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-});
-
-app.put('/api/tasks/:id', async (req, res) => {
-  try {
-    const { title, projectId, description, tagIds } = req.body;
-
-    // Delete existing tags
-    await prisma.taskTag.deleteMany({
-      where: { taskId: req.params.id },
-    });
-
-    const task = await prisma.task.update({
-      where: { id: req.params.id },
-      data: {
-        title,
-        projectId,
-        description,
-        tags: {
-          create: tagIds?.map(tagId => ({ tagId })) || [],
-        },
-      },
-      include: { tags: { include: { tag: true } }, project: true },
-    });
-    res.json(task);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-});
-
-// API Routes - Reports
-app.get('/api/reports', async (req, res) => {
-  try {
-    const reports = await prisma.report.findMany({
-      include: {
-        project: { include: { client: true } },
-        tasks: {
-          include: {
-            task: {
-              include: { tags: { include: { tag: true } } }
-            }
-          }
-        }
-      },
-    });
-    res.json(reports);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.get('/api/reports/:id', async (req, res) => {
-  try {
-    const report = await prisma.report.findUnique({
-      where: { id: req.params.id },
-      include: {
-        project: { include: { client: true } },
-        tasks: {
-          include: {
-            task: {
-              include: { tags: { include: { tag: true } } }
-            }
-          }
-        }
-      },
-    });
-    if (!report) return res.status(404).json({ error: 'Report not found' });
-    res.json(report);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.post('/api/reports', async (req, res) => {
-  try {
-    const { projectId, month, year, rate } = req.body;
-    const report = await prisma.report.create({
-      data: {
-        projectId,
-        month,
-        year,
-        rate: rate ? parseFloat(rate) : null,
-      },
-      include: { project: true, tasks: { include: { task: true } } },
-    });
-    res.status(201).json(report);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-});
-
-app.put('/api/reports/:id', async (req, res) => {
-  try {
-    const { projectId, month, year, rate } = req.body;
-    const report = await prisma.report.update({
-      where: { id: req.params.id },
-      data: {
-        projectId,
-        month,
-        year,
-        rate: rate ? parseFloat(rate) : null,
-      },
-      include: { project: true, tasks: { include: { task: true } } },
-    });
-    res.json(report);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-});
-
-// API Routes - Report Tasks
-app.post('/api/report-tasks', async (req, res) => {
-  try {
-    const { reportId, taskId, dayOfMonth, hours } = req.body;
-    const reportTask = await prisma.reportTask.create({
-      data: { reportId, taskId, dayOfMonth, hours },
-      include: { task: true },
-    });
-    res.status(201).json(reportTask);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-});
-
-app.get('/api/reports/:reportId/tasks/:dayOfMonth', async (req, res) => {
-  try {
-    const tasks = await prisma.reportTask.findMany({
-      where: {
-        reportId: req.params.reportId,
-        dayOfMonth: parseInt(req.params.dayOfMonth),
-      },
-      include: { task: true },
-    });
-    res.json(tasks);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.delete('/api/report-tasks/:id', async (req, res) => {
-  try {
-    const reportTask = await prisma.reportTask.delete({
-      where: { id: req.params.id },
-    });
-    res.json(reportTask);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-});
-
-// API Routes - Tags
-app.get('/api/tags', async (req, res) => {
-  try {
-    const tags = await prisma.tag.findMany({
-      include: { project: true },
-    });
-    res.json(tags);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.get('/api/tags/:id', async (req, res) => {
-  try {
-    const tag = await prisma.tag.findUnique({
-      where: { id: req.params.id },
-      include: { project: true },
-    });
-    if (!tag) return res.status(404).json({ error: 'Tag not found' });
-    res.json(tag);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.post('/api/tags', async (req, res) => {
-  try {
-    const { name, projectId } = req.body;
-    const tag = await prisma.tag.create({
-      data: { name, projectId },
-      include: { project: true },
-    });
-    res.status(201).json(tag);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-});
-
-app.put('/api/tags/:id', async (req, res) => {
-  try {
-    const { name, projectId } = req.body;
-    const tag = await prisma.tag.update({
-      where: { id: req.params.id },
-      data: { name, projectId },
-      include: { project: true },
-    });
-    res.json(tag);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-});
+// Tagy
+app.get('/api/tags', h(() => store.listTags()));
+app.get('/api/tags/:id', h((req) => store.getTag(req.params.id)));
+app.post('/api/tags', h((req) => store.createTag(req.body)));
+app.put('/api/tags/:id', h((req) => store.updateTag(req.params.id, req.body)));
 
 // Neznáma API cesta
 app.use('/api', (req, res) => {
@@ -401,15 +103,37 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Internal server error' });
 });
 
-// Server startup
-app.listen(PORT, () => {
-  console.log(`✅ Server running on http://localhost:${PORT}`);
-});
+// Štart: najprv tabuľky v NocoDB (NocoDB môže ešte štartovať -> opakuje 30× po 2 s)
+async function start() {
+  try {
+    require('./nocodb').checkConfig();
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await store.init();
+      break;
+    } catch (error) {
+      if (attempt >= 30) {
+        console.error('NocoDB nedostupná, končím:', error.message);
+        process.exit(1);
+      }
+      console.warn(`[nocodb] pokus ${attempt}: ${error.message}`);
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
+  app.listen(PORT, () => {
+    console.log(`✅ Time tracker beží na http://localhost:${PORT} (NocoDB base ${process.env.NOCODB_BASE_ID})`);
+  });
+}
+
+if (require.main === module) start();
+
+module.exports = { app, start };
 
 // Graceful shutdown (SIGTERM posiela Docker pri reštarte kontajnera)
 for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, async () => {
-    await prisma.$disconnect();
-    process.exit(0);
-  });
+  process.on(signal, () => process.exit(0));
 }

@@ -1,4 +1,4 @@
-# Jeden image pre celú appku: Express backend (API) + zbuildený React frontend.
+# Jeden image pre celú appku: Express backend (API nad NocoDB) + zbuildený React frontend.
 # Builduje ho server pri nasadení (deploy/deploy.sh), nie GitHub.
 
 # --- frontend ---
@@ -12,14 +12,12 @@ RUN npm run build
 
 # --- runtime ---
 FROM node:22-alpine
-RUN apk add --no-cache openssl
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000
 COPY backend/package*.json ./
-COPY backend/prisma ./prisma/
-# Prisma CLI (devDependency) ostáva v image: deploy.sh ním zosúlaďuje schému DB (prisma db push)
-RUN npm ci --no-audit --no-fund && npx prisma generate && npm cache clean --force
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY backend/src ./src
+COPY backend/scripts ./scripts
 COPY --from=web /web/dist ./public
 USER node
 EXPOSE 3000

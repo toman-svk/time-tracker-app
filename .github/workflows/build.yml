@@ -1,5 +1,5 @@
 # Kontrola pri každom pull requeste a pred nasadením (deploy.yml ju volá cez workflow_call):
-# Docker image sa musí dať zbuildiť, inak sa na server nič nenasadí.
+# testy API a Docker image sa musia podariť, inak sa na server nič nenasadí.
 name: Build
 
 on:
@@ -7,6 +7,22 @@ on:
   workflow_call:
 
 jobs:
+  testy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: backend
+      - name: API nad napodobeninou NocoDB
+        run: npm test
+        working-directory: backend
+
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 15
